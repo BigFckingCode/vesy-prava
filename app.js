@@ -1,19 +1,106 @@
 (function () {
   const DATA = window.GAME_DATA;
 
+  // Lightweight Web Audio sound engine (no external files)
+  const AudioFX = {
+    enabled: true,
+    ctx: null,
+    getCtx() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+      return this.ctx;
+    },
+    playStamp() {
+      if (!this.enabled) return;
+      const ctx = this.getCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.11);
+      gain.gain.setValueAtTime(0.32, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.13);
+    },
+    playWin() {
+      if (!this.enabled) return;
+      const ctx = this.getCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      [523.25, 659.25].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + i * 0.08);
+        gain.gain.setValueAtTime(0.14, now + i * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.08);
+        osc.stop(now + i * 0.08 + 0.24);
+      });
+    },
+    playLoss() {
+      if (!this.enabled) return;
+      const ctx = this.getCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.linearRampToValueAtTime(125, now + 0.2);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    },
+    playGavel() {
+      if (!this.enabled) return;
+      const ctx = this.getCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      [0, 0.22].forEach((offset) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(220, now + offset);
+        osc.frequency.exponentialRampToValueAtTime(55, now + offset + 0.14);
+        gain.gain.setValueAtTime(0.28, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.16);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.17);
+      });
+    }
+  };
+
   const state = {
-    screen: "intro", // intro | round1 | round2 | round3 | round4 | verdict
+    screen: "intro", // intro | dossier | bluff | world | debates | verdict
     teams: {
       for: { name: "Сторонники", score: 0 },
       against: { name: "Противники", score: 0 }
     },
-    activeTurn: "for", // 'for' | 'against'
-    quizIndex: { round1: 0, round2: 0 },
-    quizAnswered: { round1: {}, round2: {} }, // idx -> { selected, correct }
-    worldSolved: {}, // countryId -> { selected, correct, team }
+    activeTurn: "for",
+    dossierIdx: 0,
+    dossierDone: {},
+    bluffIdx: 0,
+    bluffDone: {},
+    worldDone: {},
     activeCountryId: null,
-    debateIndex: 0,
-    debateAwarded: {}, // idx -> label
+    debateIdx: 0,
+    debateAwarded: {},
     timer: {
       defaultSeconds: 90,
       remaining: 90,
@@ -21,9 +108,6 @@
     }
   };
 
-  const LETTERS = ["А", "Б", "В", "Г"];
-
-  // DOM References
   const $ = (id) => document.getElementById(id);
 
   const els = {
@@ -39,56 +123,75 @@
     balanceFor: $("balance-for"),
     balanceAgainst: $("balance-against"),
     roundTabs: Array.from(document.querySelectorAll(".round-tab")),
+    toggleSound: $("toggle-sound"),
 
-    screenIntro: $("screen-intro"),
-    screenQuiz: $("screen-quiz"),
-    screenWorld: $("screen-world"),
-    screenDebates: $("screen-debates"),
-    screenVerdict: $("screen-verdict"),
+    screens: {
+      intro: $("screen-intro"),
+      dossier: $("screen-dossier"),
+      bluff: $("screen-bluff"),
+      world: $("screen-world"),
+      debates: $("screen-debates"),
+      verdict: $("screen-verdict")
+    },
 
     inputNameFor: $("input-name-for"),
     inputNameAgainst: $("input-name-against"),
     startGame: $("start-game"),
-    introOpenCodex: $("intro-open-codex"),
 
-    quizRoundLabel: $("quiz-round-label"),
-    quizRoundTitle: $("quiz-round-title"),
-    quizProgress: $("quiz-progress"),
-    quizTurnFor: $("quiz-turn-for"),
-    quizTurnAgainst: $("quiz-turn-against"),
-    quizTopic: $("quiz-topic"),
-    quizQuestion: $("quiz-question"),
-    quizOptions: $("quiz-options"),
-    quizExplanation: $("quiz-explanation"),
-    quizResultLabel: $("quiz-result-label"),
-    quizCitation: $("quiz-citation"),
-    quizExplanationText: $("quiz-explanation-text"),
-    quizPrev: $("quiz-prev"),
-    quizReveal: $("quiz-reveal"),
-    quizNext: $("quiz-next"),
+    // Round 1
+    dossierProgress: $("dossier-progress"),
+    dossierNumber: $("dossier-number"),
+    dossierTag: $("dossier-tag"),
+    dossierFacts: $("dossier-facts"),
+    dossierSituation: $("dossier-situation"),
+    dossierQuestion: $("dossier-question"),
+    dossierStamp: $("dossier-stamp"),
+    btnAllow: $("btn-allow"),
+    btnDeny: $("btn-deny"),
+    dossierReveal: $("dossier-reveal"),
+    dossierResultTitle: $("dossier-result-title"),
+    dossierLaw: $("dossier-law"),
+    dossierExplanation: $("dossier-explanation"),
+    dossierPrev: $("dossier-prev"),
+    dossierNext: $("dossier-next"),
 
+    // Round 2
+    bluffProgress: $("bluff-progress"),
+    bluffTopic: $("bluff-topic"),
+    bluffStatement: $("bluff-statement"),
+    btnTruth: $("btn-truth"),
+    btnBluff: $("btn-bluff"),
+    bluffReveal: $("bluff-reveal"),
+    bluffResultTitle: $("bluff-result-title"),
+    bluffLaw: $("bluff-law"),
+    bluffExplanation: $("bluff-explanation"),
+    bluffPrev: $("bluff-prev"),
+    bluffNext: $("bluff-next"),
+
+    // Round 3
     worldProgress: $("world-progress"),
-    worldTurnFor: $("world-turn-for"),
-    worldTurnAgainst: $("world-turn-against"),
     countriesGrid: $("countries-grid"),
     countryPanel: $("country-panel"),
     countryRegion: $("country-region"),
     countryName: $("country-name"),
     countryClose: $("country-close"),
-    countryPrompt: $("country-prompt"),
-    regimeOptions: $("regime-options"),
-    countryExplanation: $("country-explanation"),
-    countryVerdict: $("country-verdict"),
+    regimeButtons: $("regime-buttons"),
+    countryReveal: $("country-reveal"),
+    countryResultTitle: $("country-result-title"),
     countryTag: $("country-tag"),
     countryDetails: $("country-details"),
-    worldToPrev: $("world-to-prev"),
-    worldToNext: $("world-to-next"),
+    worldPrev: $("world-prev"),
+    worldNext: $("world-next"),
 
+    // Round 4
     debateProgress: $("debate-progress"),
     debateCategory: $("debate-category"),
     debateTitle: $("debate-title"),
     debateScenario: $("debate-scenario"),
-    debateLaw: $("debate-law"),
+    roleNameFor: $("role-name-for"),
+    roleNameAgainst: $("role-name-against"),
+    roleTaskFor: $("role-task-for"),
+    roleTaskAgainst: $("role-task-against"),
     timerDisplay: $("timer-display"),
     timerToggle: $("timer-toggle"),
     timerReset: $("timer-reset"),
@@ -100,20 +203,14 @@
     debatePrev: $("debate-prev"),
     debateNext: $("debate-next"),
 
+    // Verdict
     verdictHeadline: $("verdict-headline"),
     verdictSummary: $("verdict-summary"),
     finalNameFor: $("final-name-for"),
     finalNameAgainst: $("final-name-against"),
     finalScoreFor: $("final-score-for"),
     finalScoreAgainst: $("final-score-against"),
-    restartGame: $("restart-game"),
-    verdictOpenCodex: $("verdict-open-codex"),
-
-    openCodex: $("open-codex"),
-    closeCodex: $("close-codex"),
-    codexBackdrop: $("codex-backdrop"),
-    codexDrawer: $("codex-drawer"),
-    codexContent: $("codex-content")
+    restartGame: $("restart-game")
   };
 
   function syncTeamNames() {
@@ -121,14 +218,15 @@
     const a = state.teams.against.name;
     els.topNameFor.textContent = f;
     els.topNameAgainst.textContent = a;
-    els.quizTurnFor.textContent = f;
-    els.quizTurnAgainst.textContent = a;
-    els.worldTurnFor.textContent = f;
-    els.worldTurnAgainst.textContent = a;
+    els.roleNameFor.textContent = f;
+    els.roleNameAgainst.textContent = a;
     els.awardFor.textContent = `+3 ${f}`;
     els.awardAgainst.textContent = `+3 ${a}`;
     els.finalNameFor.textContent = f;
     els.finalNameAgainst.textContent = a;
+
+    document.querySelectorAll('[data-set-turn="for"]').forEach((b) => (b.textContent = f));
+    document.querySelectorAll('[data-set-turn="against"]').forEach((b) => (b.textContent = a));
   }
 
   function updateScoreboard() {
@@ -142,16 +240,15 @@
     els.balanceFor.style.width = `${pctFor}%`;
     els.balanceAgainst.style.width = `${100 - pctFor}%`;
 
-    const showTurn = state.screen === "round1" || state.screen === "round2" || state.screen === "round3";
+    const showTurn = ["dossier", "bluff", "world"].includes(state.screen);
     els.pillFor.classList.toggle("is-active", showTurn && state.activeTurn === "for");
     els.pillAgainst.classList.toggle("is-active", showTurn && state.activeTurn === "against");
     els.turnBadgeFor.hidden = !(showTurn && state.activeTurn === "for");
     els.turnBadgeAgainst.hidden = !(showTurn && state.activeTurn === "against");
 
-    els.quizTurnFor.classList.toggle("is-active", state.activeTurn === "for");
-    els.quizTurnAgainst.classList.toggle("is-active", state.activeTurn === "against");
-    els.worldTurnFor.classList.toggle("is-active", state.activeTurn === "for");
-    els.worldTurnAgainst.classList.toggle("is-active", state.activeTurn === "against");
+    document.querySelectorAll("[data-set-turn]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.setTurn === state.activeTurn);
+    });
   }
 
   function addScore(team, delta) {
@@ -170,11 +267,9 @@
     state.screen = name;
     els.topbar.hidden = name === "intro";
 
-    els.screenIntro.hidden = name !== "intro";
-    els.screenQuiz.hidden = name !== "round1" && name !== "round2";
-    els.screenWorld.hidden = name !== "round3";
-    els.screenDebates.hidden = name !== "round4";
-    els.screenVerdict.hidden = name !== "verdict";
+    Object.entries(els.screens).forEach(([key, el]) => {
+      el.hidden = key !== name;
+    });
 
     els.roundTabs.forEach((tab) => {
       tab.classList.toggle("is-current", tab.dataset.goto === name);
@@ -182,102 +277,137 @@
 
     updateScoreboard();
 
-    if (name === "round1" || name === "round2") renderQuiz(name);
-    if (name === "round3") renderWorld();
-    if (name === "round4") renderDebate();
+    if (name === "dossier") renderDossier();
+    if (name === "bluff") renderBluff();
+    if (name === "world") renderWorld();
+    if (name === "debates") renderDebate();
     if (name === "verdict") renderVerdict();
   }
 
-  // ---- Round 1 & 2: Quiz ----
-  function renderQuiz(roundKey) {
-    const round = DATA[roundKey];
-    const idx = state.quizIndex[roundKey];
-    const q = round.questions[idx];
-    const answerState = state.quizAnswered[roundKey][idx];
+  // ---- Round 1: Dossiers & Stamps ----
+  function renderDossier() {
+    const d = DATA.dossiers[state.dossierIdx];
+    const done = state.dossierDone[state.dossierIdx];
 
-    els.quizRoundLabel.textContent = round.label;
-    els.quizRoundTitle.textContent = round.title;
-    els.quizProgress.textContent = `Вопрос ${idx + 1} из ${round.questions.length}`;
-    els.quizTopic.textContent = q.topic;
-    els.quizQuestion.textContent = q.question;
+    els.dossierProgress.textContent = `Дело ${state.dossierIdx + 1} из ${DATA.dossiers.length}`;
+    els.dossierNumber.textContent = d.number;
+    els.dossierTag.textContent = d.tag;
+    els.dossierFacts.innerHTML = d.facts
+      .map(
+        (f) => `
+        <div class="fact-cell">
+          <span class="fact-cell__label">${f.label}</span>
+          <span class="fact-cell__value">${f.value}</span>
+        </div>`
+      )
+      .join("");
+    els.dossierSituation.textContent = d.situation;
+    els.dossierQuestion.textContent = d.question;
 
-    els.quizOptions.innerHTML = "";
-    q.options.forEach((text, optIdx) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "option-btn";
-      btn.innerHTML = `<span class="option-letter">${LETTERS[optIdx]}</span><span>${text}</span>`;
+    els.btnAllow.textContent = d.allowLabel;
+    els.btnDeny.textContent = d.denyLabel;
+    els.btnAllow.disabled = Boolean(done);
+    els.btnDeny.disabled = Boolean(done);
 
-      if (answerState) {
-        btn.disabled = true;
-        if (optIdx === q.correct) {
-          btn.classList.add("is-correct");
-        } else if (optIdx === answerState.selected) {
-          btn.classList.add("is-wrong");
-        } else {
-          btn.classList.add("is-dimmed");
-        }
-      } else {
-        btn.addEventListener("click", () => handleQuizAnswer(roundKey, idx, optIdx));
-      }
-      els.quizOptions.appendChild(btn);
-    });
+    if (done) {
+      els.dossierStamp.hidden = false;
+      els.dossierStamp.textContent = d.stampText;
+      els.dossierStamp.className =
+        "stamp-overlay " + (d.correct === "allow" ? "stamp-overlay--allow" : "stamp-overlay--deny");
 
-    if (answerState) {
-      els.quizExplanation.hidden = false;
-      els.quizCitation.textContent = q.citation;
-      els.quizExplanationText.textContent = q.explanation;
-      if (answerState.revealedOnly) {
-        els.quizResultLabel.textContent = "Правовой разбор (без начисления баллов)";
-      } else if (answerState.correct) {
-        els.quizResultLabel.textContent = `Верно! +2 балла команде «${state.teams[answerState.team].name}»`;
-      } else {
-        els.quizResultLabel.textContent = `Ошибка команды «${state.teams[answerState.team].name}» — верный ответ: ${LETTERS[q.correct]}`;
-      }
-      els.quizReveal.hidden = true;
+      els.dossierReveal.hidden = false;
+      els.dossierReveal.className = "verdict-reveal " + (done.win ? "is-win" : "is-loss");
+      els.dossierLaw.textContent = d.law;
+      els.dossierExplanation.textContent = d.explanation;
+      els.dossierResultTitle.textContent = done.win
+        ? `Точно в цель! +2 балла — ${state.teams[done.team].name}`
+        : `Мимо (${state.teams[done.team].name})`;
     } else {
-      els.quizExplanation.hidden = true;
-      els.quizReveal.hidden = false;
+      els.dossierStamp.hidden = true;
+      els.dossierReveal.hidden = true;
     }
 
-    const isFirstOverall = roundKey === "round1" && idx === 0;
-    els.quizPrev.disabled = isFirstOverall;
-
-    const isLastInRound = idx === round.questions.length - 1;
-    if (isLastInRound) {
-      els.quizNext.textContent = roundKey === "round1" ? "К раунду 2: Эвтаназия" : "К раунду 3: Карта мира";
-    } else {
-      els.quizNext.textContent = "Следующий вопрос";
-    }
+    els.dossierPrev.disabled = state.dossierIdx === 0;
+    els.dossierNext.textContent =
+      state.dossierIdx === DATA.dossiers.length - 1 ? "К раунду 2: Правда или блеф" : "Следующее дело";
   }
 
-  function handleQuizAnswer(roundKey, idx, optIdx) {
-    const q = DATA[roundKey].questions[idx];
-    const isCorrect = optIdx === q.correct;
+  function answerDossier(choice) {
+    if (state.dossierDone[state.dossierIdx]) return;
+    const d = DATA.dossiers[state.dossierIdx];
+    const win = choice === d.correct;
     const team = state.activeTurn;
-    state.quizAnswered[roundKey][idx] = { selected: optIdx, correct: isCorrect, team };
-    if (isCorrect) addScore(team, 2);
-    renderQuiz(roundKey);
+    state.dossierDone[state.dossierIdx] = { choice, win, team };
+
+    AudioFX.playStamp();
+    setTimeout(() => (win ? AudioFX.playWin() : AudioFX.playLoss()), 120);
+
+    if (win) addScore(team, 2);
+    renderDossier();
   }
 
-  // ---- Round 3: World Map / Countries ----
+  // ---- Round 2: Truth or Bluff ----
+  function renderBluff() {
+    const b = DATA.bluffs[state.bluffIdx];
+    const done = state.bluffDone[state.bluffIdx];
+
+    els.bluffProgress.textContent = `Факт ${state.bluffIdx + 1} из ${DATA.bluffs.length}`;
+    els.bluffTopic.textContent = b.topic;
+    els.bluffStatement.textContent = `«${b.statement}»`;
+
+    els.btnTruth.disabled = Boolean(done);
+    els.btnBluff.disabled = Boolean(done);
+
+    if (done) {
+      els.bluffReveal.hidden = false;
+      els.bluffReveal.className = "verdict-reveal " + (done.win ? "is-win" : "is-loss");
+      els.bluffLaw.textContent = b.law;
+      els.bluffExplanation.textContent = b.explanation;
+      els.bluffResultTitle.textContent = done.win
+        ? `Угадали! +2 балла — ${state.teams[done.team].name}`
+        : `Попались! (${state.teams[done.team].name})`;
+    } else {
+      els.bluffReveal.hidden = true;
+    }
+
+    els.bluffPrev.textContent = state.bluffIdx === 0 ? "К делам" : "Назад";
+    els.bluffNext.textContent =
+      state.bluffIdx === DATA.bluffs.length - 1 ? "К раунду 3: Карта мира" : "Следующий факт";
+  }
+
+  function answerBluff(choiceBool) {
+    if (state.bluffDone[state.bluffIdx]) return;
+    const b = DATA.bluffs[state.bluffIdx];
+    const win = choiceBool === b.isTrue;
+    const team = state.activeTurn;
+    state.bluffDone[state.bluffIdx] = { choiceBool, win, team };
+
+    win ? AudioFX.playWin() : AudioFX.playLoss();
+    if (win) addScore(team, 2);
+    renderBluff();
+  }
+
+  // ---- Round 3: World Map ----
   function renderWorld() {
-    const countries = DATA.round3.countries;
-    const solvedCount = Object.keys(state.worldSolved).length;
-    els.worldProgress.textContent = `Открыто ${solvedCount} из ${countries.length}`;
+    const solvedCount = Object.keys(state.worldDone).length;
+    els.worldProgress.textContent = `Открыто ${solvedCount} из ${DATA.countries.length}`;
 
     els.countriesGrid.innerHTML = "";
-    countries.forEach((c) => {
-      const solved = state.worldSolved[c.id];
+    DATA.countries.forEach((c) => {
+      const done = state.worldDone[c.id];
       const card = document.createElement("button");
       card.type = "button";
-      card.className = "country-card" + (solved ? " is-solved" : "");
+      card.className = "country-card" + (done ? " is-solved" : "");
       card.innerHTML = `
         <span class="country-card__region">${c.region}</span>
         <span class="country-card__name">${c.name}</span>
-        <span class="country-card__status">${solved ? c.tag : "Выбрать страну"}</span>
+        <span class="country-card__status">${done ? c.tag : "Открыть страну"}</span>
       `;
-      card.addEventListener("click", () => openCountryPanel(c.id));
+      card.addEventListener("click", () => {
+        state.activeCountryId = c.id;
+        renderCountryPanel(c.id);
+        els.countryPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
       els.countriesGrid.appendChild(card);
     });
 
@@ -288,60 +418,51 @@
     }
   }
 
-  function openCountryPanel(id) {
-    state.activeCountryId = id;
-    renderCountryPanel(id);
-    els.countryPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }
-
   function renderCountryPanel(id) {
-    const c = DATA.round3.countries.find((x) => x.id === id);
+    const c = DATA.countries.find((x) => x.id === id);
     if (!c) return;
-    const solved = state.worldSolved[id];
+    const done = state.worldDone[id];
 
     els.countryPanel.hidden = false;
     els.countryRegion.textContent = c.region;
     els.countryName.textContent = c.name;
-    els.countryPrompt.textContent = `Какой правовой режим действует в стране «${c.name}»?`;
 
-    els.regimeOptions.innerHTML = "";
-    DATA.round3.regimes.forEach((label, rIdx) => {
+    els.regimeButtons.innerHTML = "";
+    DATA.worldRegimes.forEach((reg, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "option-btn";
-      btn.innerHTML = `<span class="option-letter">${LETTERS[rIdx]}</span><span>${label}</span>`;
+      btn.className = "regime-btn";
+      btn.innerHTML = `<strong>${reg.label}</strong><span>${reg.sub}</span>`;
 
-      if (solved) {
+      if (done) {
         btn.disabled = true;
-        if (rIdx === c.correctRegime) {
-          btn.classList.add("is-correct");
-        } else if (rIdx === solved.selected) {
-          btn.classList.add("is-wrong");
-        } else {
-          btn.classList.add("is-dimmed");
-        }
+        if (idx === c.correct) btn.classList.add("is-correct");
+        else if (idx === done.selected) btn.classList.add("is-wrong");
+        else btn.classList.add("is-dimmed");
       } else {
         btn.addEventListener("click", () => {
           const team = state.activeTurn;
-          const isCorrect = rIdx === c.correctRegime;
-          state.worldSolved[id] = { selected: rIdx, correct: isCorrect, team };
-          if (isCorrect) addScore(team, 2);
+          const win = idx === c.correct;
+          state.worldDone[id] = { selected: idx, win, team };
+          win ? AudioFX.playWin() : AudioFX.playLoss();
+          if (win) addScore(team, 2);
           switchTurn();
           renderWorld();
         });
       }
-      els.regimeOptions.appendChild(btn);
+      els.regimeButtons.appendChild(btn);
     });
 
-    if (solved) {
-      els.countryExplanation.hidden = false;
+    if (done) {
+      els.countryReveal.hidden = false;
+      els.countryReveal.className = "verdict-reveal " + (done.win ? "is-win" : "is-loss");
       els.countryTag.textContent = c.tag;
       els.countryDetails.textContent = c.details;
-      els.countryVerdict.textContent = solved.correct
-        ? `Точно! +2 балла команде «${state.teams[solved.team].name}»`
-        : `Неверно (${state.teams[solved.team].name}). Правильный режим: ${LETTERS[c.correctRegime]}`;
+      els.countryResultTitle.textContent = done.win
+        ? `Верно! +2 балла — ${state.teams[done.team].name}`
+        : `Не угадали (${state.teams[done.team].name})`;
     } else {
-      els.countryExplanation.hidden = true;
+      els.countryReveal.hidden = true;
     }
   }
 
@@ -370,37 +491,35 @@
       stopTimer();
       return;
     }
-    if (state.timer.remaining <= 0) {
-      state.timer.remaining = state.timer.defaultSeconds;
-    }
+    if (state.timer.remaining <= 0) state.timer.remaining = state.timer.defaultSeconds;
     els.timerToggle.textContent = "Пауза";
     state.timer.intervalId = setInterval(() => {
       state.timer.remaining -= 1;
       updateTimerDisplay();
       if (state.timer.remaining <= 0) {
         stopTimer();
+        AudioFX.playGavel();
       }
     }, 1000);
   }
 
   function resetTimer(seconds) {
     stopTimer();
-    if (typeof seconds === "number") {
-      state.timer.defaultSeconds = seconds;
-    }
+    if (typeof seconds === "number") state.timer.defaultSeconds = seconds;
     state.timer.remaining = state.timer.defaultSeconds;
     updateTimerDisplay();
   }
 
   function renderDebate() {
-    const d = DATA.round4[state.debateIndex];
-    els.debateProgress.textContent = `Кейс ${state.debateIndex + 1} из ${DATA.round4.length}`;
+    const d = DATA.debates[state.debateIdx];
+    els.debateProgress.textContent = `Дилемма ${state.debateIdx + 1} из ${DATA.debates.length}`;
     els.debateCategory.textContent = d.category;
     els.debateTitle.textContent = d.title;
     els.debateScenario.textContent = d.scenario;
-    els.debateLaw.textContent = d.law;
+    els.roleTaskFor.textContent = d.taskFor;
+    els.roleTaskAgainst.textContent = d.taskAgainst;
 
-    const awarded = state.debateAwarded[state.debateIndex];
+    const awarded = state.debateAwarded[state.debateIdx];
     if (awarded) {
       els.awardStatus.hidden = false;
       els.awardStatus.textContent = awarded;
@@ -408,9 +527,9 @@
       els.awardStatus.hidden = true;
     }
 
-    els.debatePrev.textContent = state.debateIndex === 0 ? "К карте мира" : "Предыдущий кейс";
+    els.debatePrev.textContent = state.debateIdx === 0 ? "К карте мира" : "Назад";
     els.debateNext.textContent =
-      state.debateIndex === DATA.round4.length - 1 ? "Подвести итоги" : "Следующий кейс";
+      state.debateIdx === DATA.debates.length - 1 ? "Подвести итоги" : "Следующая дилемма";
 
     resetTimer();
   }
@@ -423,56 +542,33 @@
     els.finalScoreAgainst.textContent = sa;
 
     if (sf > sa) {
-      els.verdictHeadline.textContent = `Побеждает команда «${state.teams.for.name}»`;
-      els.verdictSummary.textContent =
-        "Команда точнее ориентировалась в нормах УК РФ, УИК РФ, правовом статусе эвтаназии и убедительнее выступила в прениях.";
+      els.verdictHeadline.textContent = `Побеждает «${state.teams.for.name}»`;
+      els.verdictSummary.textContent = "Команда лучше проявила интуицию на делах, фактах и в зале присяжных.";
     } else if (sa > sf) {
-      els.verdictHeadline.textContent = `Побеждает команда «${state.teams.against.name}»`;
-      els.verdictSummary.textContent =
-        "Команда показала сильное знание законов и аргументированно отстояла свою позицию в ходе судебных дебатов.";
+      els.verdictHeadline.textContent = `Побеждает «${state.teams.against.name}»`;
+      els.verdictSummary.textContent = "Команда уверенно прошла судебный стол и убедительнее выступила в споре.";
     } else {
-      els.verdictHeadline.textContent = "Ничья — равновесие аргументов";
-      els.verdictSummary.textContent =
-        "Обе команды показали равный уровень правовой подготовки и аргументации. Весы права остались в равновесии.";
+      els.verdictHeadline.textContent = "Ничья — весы в равновесии";
+      els.verdictSummary.textContent = "Обе команды набрали поровну баллов и достойно защитили свои позиции.";
     }
   }
 
-  // ---- Codex Drawer ----
-  function buildCodex() {
-    els.codexContent.innerHTML = DATA.codex
-      .map(
-        (block) => `
-        <section class="codex-block">
-          <h4>${block.title}</h4>
-          <ul>${block.items.map((item) => `<li>${item}</li>`).join("")}</ul>
-        </section>
-      `
-      )
-      .join("");
-  }
-
-  function openCodex() {
-    els.codexBackdrop.hidden = false;
-    els.codexDrawer.hidden = false;
-  }
-
-  function closeCodex() {
-    els.codexBackdrop.hidden = true;
-    els.codexDrawer.hidden = true;
-  }
-
-  // ---- Event Wiring ----
+  // ---- Events ----
   els.startGame.addEventListener("click", () => {
     state.teams.for.name = els.inputNameFor.value.trim() || "Сторонники";
     state.teams.against.name = els.inputNameAgainst.value.trim() || "Противники";
     syncTeamNames();
-    goToScreen("round1");
+    AudioFX.playGavel();
+    goToScreen("dossier");
+  });
+
+  els.toggleSound.addEventListener("click", () => {
+    AudioFX.enabled = !AudioFX.enabled;
+    els.toggleSound.textContent = AudioFX.enabled ? "Звук: вкл" : "Звук: выкл";
   });
 
   document.querySelectorAll(".score-step").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      addScore(btn.dataset.team, Number(btn.dataset.delta));
-    });
+    btn.addEventListener("click", () => addScore(btn.dataset.team, Number(btn.dataset.delta)));
   });
 
   document.querySelectorAll("[data-set-turn]").forEach((btn) => {
@@ -486,46 +582,55 @@
     tab.addEventListener("click", () => goToScreen(tab.dataset.goto));
   });
 
-  els.quizReveal.addEventListener("click", () => {
-    const rk = state.screen;
-    const idx = state.quizIndex[rk];
-    state.quizAnswered[rk][idx] = { selected: -1, correct: false, revealedOnly: true };
-    renderQuiz(rk);
-  });
-
-  els.quizPrev.addEventListener("click", () => {
-    const rk = state.screen;
-    if (state.quizIndex[rk] > 0) {
-      state.quizIndex[rk] -= 1;
-      renderQuiz(rk);
-    } else if (rk === "round2") {
-      state.quizIndex.round1 = DATA.round1.questions.length - 1;
-      goToScreen("round1");
+  // Round 1 controls
+  els.btnAllow.addEventListener("click", () => answerDossier("allow"));
+  els.btnDeny.addEventListener("click", () => answerDossier("deny"));
+  els.dossierPrev.addEventListener("click", () => {
+    if (state.dossierIdx > 0) {
+      state.dossierIdx -= 1;
+      renderDossier();
     }
   });
-
-  els.quizNext.addEventListener("click", () => {
-    const rk = state.screen;
-    const round = DATA[rk];
+  els.dossierNext.addEventListener("click", () => {
     switchTurn();
-    if (state.quizIndex[rk] < round.questions.length - 1) {
-      state.quizIndex[rk] += 1;
-      renderQuiz(rk);
-    } else if (rk === "round1") {
-      goToScreen("round2");
+    if (state.dossierIdx < DATA.dossiers.length - 1) {
+      state.dossierIdx += 1;
+      renderDossier();
     } else {
-      goToScreen("round3");
+      goToScreen("bluff");
     }
   });
 
+  // Round 2 controls
+  els.btnTruth.addEventListener("click", () => answerBluff(true));
+  els.btnBluff.addEventListener("click", () => answerBluff(false));
+  els.bluffPrev.addEventListener("click", () => {
+    if (state.bluffIdx > 0) {
+      state.bluffIdx -= 1;
+      renderBluff();
+    } else {
+      goToScreen("dossier");
+    }
+  });
+  els.bluffNext.addEventListener("click", () => {
+    switchTurn();
+    if (state.bluffIdx < DATA.bluffs.length - 1) {
+      state.bluffIdx += 1;
+      renderBluff();
+    } else {
+      goToScreen("world");
+    }
+  });
+
+  // Round 3 controls
   els.countryClose.addEventListener("click", () => {
     state.activeCountryId = null;
     els.countryPanel.hidden = true;
   });
+  els.worldPrev.addEventListener("click", () => goToScreen("bluff"));
+  els.worldNext.addEventListener("click", () => goToScreen("debates"));
 
-  els.worldToPrev.addEventListener("click", () => goToScreen("round2"));
-  els.worldToNext.addEventListener("click", () => goToScreen("round4"));
-
+  // Round 4 controls
   els.presetBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
       els.presetBtns.forEach((b) => b.classList.remove("is-active"));
@@ -533,22 +638,23 @@
       resetTimer(Number(btn.dataset.seconds));
     });
   });
-
   els.timerToggle.addEventListener("click", toggleTimer);
   els.timerReset.addEventListener("click", () => resetTimer());
 
   els.awardFor.addEventListener("click", () => {
     addScore("for", 3);
-    const msg = `Начислено +3 балла команде «${state.teams.for.name}»`;
-    state.debateAwarded[state.debateIndex] = msg;
+    AudioFX.playGavel();
+    const msg = `+3 балла — ${state.teams.for.name}`;
+    state.debateAwarded[state.debateIdx] = msg;
     els.awardStatus.hidden = false;
     els.awardStatus.textContent = msg;
   });
 
   els.awardAgainst.addEventListener("click", () => {
     addScore("against", 3);
-    const msg = `Начислено +3 балла команде «${state.teams.against.name}»`;
-    state.debateAwarded[state.debateIndex] = msg;
+    AudioFX.playGavel();
+    const msg = `+3 балла — ${state.teams.against.name}`;
+    state.debateAwarded[state.debateIdx] = msg;
     els.awardStatus.hidden = false;
     els.awardStatus.textContent = msg;
   });
@@ -556,26 +662,28 @@
   els.awardDraw.addEventListener("click", () => {
     addScore("for", 2);
     addScore("against", 2);
-    const msg = "Ничья в прениях: по +2 балла обеим командам";
-    state.debateAwarded[state.debateIndex] = msg;
+    AudioFX.playGavel();
+    const msg = "Ничья: по +2 балла обеим командам";
+    state.debateAwarded[state.debateIdx] = msg;
     els.awardStatus.hidden = false;
     els.awardStatus.textContent = msg;
   });
 
   els.debatePrev.addEventListener("click", () => {
-    if (state.debateIndex > 0) {
-      state.debateIndex -= 1;
+    if (state.debateIdx > 0) {
+      state.debateIdx -= 1;
       renderDebate();
     } else {
-      goToScreen("round3");
+      goToScreen("world");
     }
   });
 
   els.debateNext.addEventListener("click", () => {
-    if (state.debateIndex < DATA.round4.length - 1) {
-      state.debateIndex += 1;
+    if (state.debateIdx < DATA.debates.length - 1) {
+      state.debateIdx += 1;
       renderDebate();
     } else {
+      AudioFX.playGavel();
       goToScreen("verdict");
     }
   });
@@ -584,29 +692,18 @@
     state.teams.for.score = 0;
     state.teams.against.score = 0;
     state.activeTurn = "for";
-    state.quizIndex = { round1: 0, round2: 0 };
-    state.quizAnswered = { round1: {}, round2: {} };
-    state.worldSolved = {};
+    state.dossierIdx = 0;
+    state.dossierDone = {};
+    state.bluffIdx = 0;
+    state.bluffDone = {};
+    state.worldDone = {};
     state.activeCountryId = null;
-    state.debateIndex = 0;
+    state.debateIdx = 0;
     state.debateAwarded = {};
     goToScreen("intro");
   });
 
-  els.openCodex.addEventListener("click", openCodex);
-  els.introOpenCodex.addEventListener("click", openCodex);
-  els.verdictOpenCodex.addEventListener("click", openCodex);
-  els.closeCodex.addEventListener("click", closeCodex);
-  els.codexBackdrop.addEventListener("click", closeCodex);
-
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !els.codexDrawer.hidden) {
-      closeCodex();
-    }
-  });
-
   // Init
-  buildCodex();
   syncTeamNames();
   updateScoreboard();
   updateTimerDisplay();
