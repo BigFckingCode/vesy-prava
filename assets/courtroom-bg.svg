@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#141a26"/>
+      <stop offset="55%" stop-color="#1c1816"/>
+      <stop offset="100%" stop-color="#0b0c10"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#40291c"/>
+      <stop offset="50%" stop-color="#2c1b12"/>
+      <stop offset="100%" stop-color="#180e09"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f5d28c" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#f5d28c" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="lampGlow" cx="50%" cy="30%" r="55%">
+      <stop offset="0%" stop-color="#e5b869" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#wall)"/>
+
+  <!-- Tall Arched Courtroom Windows -->
+  <g opacity="0.55">
+    <path d="M180 480 V180 A80 80 0 0 1 340 180 V480 Z" fill="#23324a"/>
+    <path d="M460 480 V180 A80 80 0 0 1 620 180 V480 Z" fill="#23324a"/>
+    <path d="M980 480 V180 A80 80 0 0 1 1140 180 V480 Z" fill="#23324a"/>
+    <path d="M1260 480 V180 A80 80 0 0 1 1420 180 V480 Z" fill="#23324a"/>
+    <!-- Window Mullions -->
+    <g stroke="#141922" stroke-width="6">
+      <line x1="260" y1="100" x2="260" y2="480"/><line x1="180" y1="260" x2="340" y2="260"/><line x1="180" y1="370" x2="340" y2="370"/>
+      <line x1="540" y1="100" x2="540" y2="480"/><line x1="460" y1="260" x2="620" y2="260"/><line x1="460" y1="370" x2="620" y2="370"/>
+      <line x1="1060" y1="100" x2="1060" y2="480"/><line x1="980" y1="260" x2="1140" y2="260"/><line x1="980" y1="370" x2="1140" y2="370"/>
+      <line x1="1340" y1="100" x2="1340" y2="480"/><line x1="1260" y1="260" x2="1420" y2="260"/><line x1="1260" y1="370" x2="1420" y2="370"/>
+    </g>
+  </g>
+
+  <!-- Center Wall Emblem (Subtle Scales) -->
+  <g transform="translate(800 250)" opacity="0.22" stroke="#d9ae5f" fill="none" stroke-width="3">
+    <circle r="92"/>
+    <line x1="0" y1="-55" x2="0" y2="55"/>
+    <line x1="-54" y1="-28" x2="54" y2="-28"/>
+    <path d="M-54 -28 L-72 16 H-36 Z"/>
+    <path d="M54 -28 L36 16 H72 Z"/>
+    <line x1="-30" y1="55" x2="30" y2="55"/>
+  </g>
+
+  <!-- Light Shafts -->
+  <polygon points="180,140 340,140 660,900 320,900" fill="url(#beam)"/>
+  <polygon points="460,140 620,140 940,900 600,900" fill="url(#beam)"/>
+  <rect width="1600" height="900" fill="url(#lampGlow)"/>
+
+  <!-- Wooden Wainscoting & Pillars -->
+  <rect x="0" y="480" width="1600" height="420" fill="url(#wood)"/>
+  <g fill="#23140d" stroke="#4d3222" stroke-width="2" opacity="0.7">
+    <rect x="60" y="510" width="220" height="190" rx="4"/>
+    <rect x="330" y="510" width="220" height="190" rx="4"/>
+    <rect x="600" y="510" width="400" height="190" rx="4"/>
+    <rect x="1050" y="510" width="220" height="190" rx="4"/>
+    <rect x="1320" y="510" width="220" height="190" rx="4"/>
+  </g>
+
+  <!-- Judge's Foreground Bench & Gavel Silhouette -->
+  <rect x="0" y="750" width="1600" height="150" fill="#130b07"/>
+  <rect x="0" y="746" width="1600" height="8" fill="#593a27"/>
+  <!-- Gavel on bottom right -->
+  <g transform="translate(1240 778) rotate(-12)" opacity="0.65">
+    <rect x="0" y="18" width="140" height="14" rx="6" fill="#704a30"/>
+    <rect x="-18" y="0" width="46" height="50" rx="6" fill="#8b5d3c" stroke="#c89b52" stroke-width="2"/>
+  </g>
+</svg>
