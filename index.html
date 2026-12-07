@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Суд права и морали — ПОПД</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=PT+Sans:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Persistent Top Scoreboard -->
+    <header class="topbar" id="topbar" hidden>
+      <div class="team-pill team-pill--for" id="pill-for">
+        <div class="team-pill__meta">
+          <span class="team-pill__name" id="top-name-for">Сторонники</span>
+          <span class="team-pill__turn" id="turn-badge-for" hidden>Ваш ход</span>
+        </div>
+        <div class="team-pill__controls">
+          <button class="score-step" data-team="for" data-delta="-1" aria-label="Уменьшить счёт Сторонников">−</button>
+          <span class="team-pill__score" id="score-for">0</span>
+          <button class="score-step" data-team="for" data-delta="1" aria-label="Увеличить счёт Сторонников">+</button>
+        </div>
+      </div>
+
+      <div class="topbar__center">
+        <nav class="round-nav" aria-label="Навигация по раундам">
+          <button class="round-tab" data-goto="round1">1. Смертная казнь</button>
+          <button class="round-tab" data-goto="round2">2. Эвтаназия</button>
+          <button class="round-tab" data-goto="round3">3. Карта мира</button>
+          <button class="round-tab" data-goto="round4">4. Дебаты</button>
+          <button class="round-tab" data-goto="verdict">Итоги</button>
+        </nav>
+        <div class="balance-track" aria-hidden="true" title="Баланс счёта">
+          <div class="balance-fill balance-fill--for" id="balance-for"></div>
+          <div class="balance-marker"></div>
+          <div class="balance-fill balance-fill--against" id="balance-against"></div>
+        </div>
+      </div>
+
+      <div class="topbar__right">
+        <div class="team-pill team-pill--against" id="pill-against">
+          <div class="team-pill__controls">
+            <button class="score-step" data-team="against" data-delta="-1" aria-label="Уменьшить счёт Противников">−</button>
+            <span class="team-pill__score" id="score-against">0</span>
+            <button class="score-step" data-team="against" data-delta="1" aria-label="Увеличить счёт Противников">+</button>
+          </div>
+          <div class="team-pill__meta team-pill__meta--right">
+            <span class="team-pill__name" id="top-name-against">Противники</span>
+            <span class="team-pill__turn" id="turn-badge-against" hidden>Ваш ход</span>
+          </div>
+        </div>
+        <button class="codex-trigger" id="open-codex" type="button">Кодекс</button>
+      </div>
+    </header>
+
+    <!-- Main Stage -->
+    <main class="stage" id="stage">
+      <!-- Intro / Lobby Screen -->
+      <section class="screen screen--intro" id="screen-intro">
+        <div class="intro-grid">
+          <div class="intro-copy">
+            <p class="subject-tag">Правовые основы профессиональной деятельности</p>
+            <h1 class="display-title">Суд права и морали</h1>
+            <p class="lead-text">
+              Командная игра для семинара по темам смертной казни и эвтаназии. Четыре раунда: нормы УК и УИК РФ, история моратория, правовой статус эвтаназии, сравнительная география и живые дебаты.
+            </p>
+
+            <div class="team-setup">
+              <label class="field">
+                <span class="field__label field__label--for">Команда «За»</span>
+                <input type="text" id="input-name-for" value="Сторонники" maxlength="24" />
+              </label>
+              <label class="field">
+                <span class="field__label field__label--against">Команда «Против»</span>
+                <input type="text" id="input-name-against" value="Противники" maxlength="24" />
+              </label>
+            </div>
+
+            <div class="intro-actions">
+              <button class="btn btn--primary" id="start-game" type="button">Открыть заседание</button>
+              <button class="btn btn--ghost" id="intro-open-codex" type="button">Открыть справочник норм</button>
+            </div>
+          </div>
+
+          <div class="intro-emblem" aria-hidden="true">
+            <svg class="scales-svg" viewBox="0 0 280 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="140" cy="140" r="126" stroke="#24354A" stroke-width="1.5" />
+              <circle cx="140" cy="140" r="108" stroke="#1E2C3E" stroke-width="1" stroke-dasharray="4 6" />
+              <!-- Pillar -->
+              <path d="M140 54V222" stroke="#D4A955" stroke-width="3" stroke-linecap="round" />
+              <path d="M98 222H182" stroke="#D4A955" stroke-width="4" stroke-linecap="round" />
+              <path d="M114 212H166" stroke="#D4A955" stroke-width="2" stroke-linecap="round" />
+              <circle cx="140" cy="52" r="7" fill="#0F1722" stroke="#D4A955" stroke-width="2.5" />
+              <!-- Animated Beam -->
+              <g class="scales-beam">
+                <path d="M62 88H218" stroke="#D4A955" stroke-width="3" stroke-linecap="round" />
+                <circle cx="62" cy="88" r="4" fill="#2D9D78" />
+                <circle cx="218" cy="88" r="4" fill="#C94A4A" />
+                <!-- Left Pan -->
+                <path d="M62 88L40 150H84L62 88Z" stroke="#2D9D78" stroke-width="1.5" stroke-linejoin="round" opacity="0.85" />
+                <path d="M34 150C38 164 49 170 62 170C75 170 86 164 90 150H34Z" fill="#2D9D78" fill-opacity="0.22" stroke="#2D9D78" stroke-width="2" />
+                <!-- Right Pan -->
+                <path d="M218 88L196 150H240L218 88Z" stroke="#C94A4A" stroke-width="1.5" stroke-linejoin="round" opacity="0.85" />
+                <path d="M190 150C194 164 205 170 218 170C231 170 242 164 246 150H190Z" fill="#C94A4A" fill-opacity="0.22" stroke="#C94A4A" stroke-width="2" />
+              </g>
+            </svg>
+            <div class="emblem-rounds">
+              <div><span>4 раунда</span><span>около 25–35 минут</span></div>
+              <div><span>УК, УИК, ФЗ-323</span><span>точные статьи и кейсы</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Round 1 & Round 2: Legal Quiz / Cases -->
+      <section class="screen" id="screen-quiz" hidden>
+        <div class="round-header">
+          <div>
+            <p class="round-subtitle" id="quiz-round-label">Раунд 1</p>
+            <h2 class="section-title" id="quiz-round-title">Смертная казнь в праве РФ</h2>
+          </div>
+          <div class="round-meta">
+            <span class="progress-counter" id="quiz-progress">Вопрос 1 из 6</span>
+            <div class="turn-switcher">
+              <span>Отвечает:</span>
+              <button class="turn-chip" id="quiz-turn-for" data-set-turn="for" type="button">Сторонники</button>
+              <button class="turn-chip" id="quiz-turn-against" data-set-turn="against" type="button">Противники</button>
+            </div>
+          </div>
+        </div>
+
+        <article class="case-card">
+          <div class="case-card__topic" id="quiz-topic">Правовое основание</div>
+          <h3 class="case-card__question" id="quiz-question"></h3>
+          <div class="options-grid" id="quiz-options"></div>
+
+          <div class="explanation-box" id="quiz-explanation" hidden>
+            <div class="explanation-box__head">
+              <strong id="quiz-result-label">Правовой разбор</strong>
+              <span class="citation-badge" id="quiz-citation"></span>
+            </div>
+            <p id="quiz-explanation-text"></p>
+          </div>
+        </article>
+
+        <div class="stage-footer">
+          <button class="btn btn--ghost" id="quiz-prev" type="button">Назад</button>
+          <div class="stage-footer__right">
+            <button class="btn btn--ghost" id="quiz-reveal" type="button">Показать разбор</button>
+            <button class="btn btn--primary" id="quiz-next" type="button">Следующий вопрос</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Round 3: World Map / Country Cards -->
+      <section class="screen" id="screen-world" hidden>
+        <div class="round-header">
+          <div>
+            <p class="round-subtitle">Раунд 3 — Сравнительное право</p>
+            <h2 class="section-title">Карта мира: казнь и эвтаназия</h2>
+          </div>
+          <div class="round-meta">
+            <span class="progress-counter" id="world-progress">Открыто 0 из 8</span>
+            <div class="turn-switcher">
+              <span>Ход команды:</span>
+              <button class="turn-chip" id="world-turn-for" data-set-turn="for" type="button">Сторонники</button>
+              <button class="turn-chip" id="world-turn-against" data-set-turn="against" type="button">Противники</button>
+            </div>
+          </div>
+        </div>
+
+        <p class="instruction-line">
+          Команда выбирает страну и называет действующий в ней правовой режим. Нажмите на карточку, чтобы выбрать ответ и проверить статус страны.
+        </p>
+
+        <div class="countries-grid" id="countries-grid"></div>
+
+        <!-- Active Country Evaluation Panel -->
+        <div class="country-modal" id="country-panel" hidden>
+          <div class="country-modal__head">
+            <div>
+              <span class="country-region" id="country-region"></span>
+              <h3 class="country-name" id="country-name"></h3>
+            </div>
+            <button class="btn btn--ghost btn--sm" id="country-close" type="button">Закрыть</button>
+          </div>
+          <p class="country-prompt" id="country-prompt"></p>
+          <div class="regime-options" id="regime-options"></div>
+          <div class="explanation-box" id="country-explanation" hidden>
+            <div class="explanation-box__head">
+              <strong id="country-verdict"></strong>
+              <span class="citation-badge" id="country-tag"></span>
+            </div>
+            <p id="country-details"></p>
+          </div>
+        </div>
+
+        <div class="stage-footer">
+          <button class="btn btn--ghost" id="world-to-prev" type="button">К раунду 2</button>
+          <button class="btn btn--primary" id="world-to-next" type="button">Перейти к дебатам</button>
+        </div>
+      </section>
+
+      <!-- Round 4: Live Classroom Debates -->
+      <section class="screen" id="screen-debates" hidden>
+        <div class="round-header">
+          <div>
+            <p class="round-subtitle">Раунд 4 — Финальные прения</p>
+            <h2 class="section-title">Зал дебатов</h2>
+          </div>
+          <div class="round-meta">
+            <span class="progress-counter" id="debate-progress">Кейс 1 из 3</span>
+          </div>
+        </div>
+
+        <div class="debate-layout">
+          <article class="case-card debate-card">
+            <div class="case-card__topic" id="debate-category"></div>
+            <h3 class="case-card__question" id="debate-title"></h3>
+            <p class="debate-scenario" id="debate-scenario"></p>
+            <div class="debate-law-note">
+              <strong>Нормативная база:</strong>
+              <span id="debate-law"></span>
+            </div>
+
+            <div class="hints-toggle-wrap">
+              <button class="btn btn--ghost btn--sm" id="toggle-hints" type="button">Показать подсказки аргументов для ведущего</button>
+            </div>
+
+            <div class="hints-grid" id="debate-hints" hidden>
+              <div class="hint-col hint-col--for">
+                <h4 id="hint-title-for">Аргументы сторонников</h4>
+                <ul id="hint-list-for"></ul>
+              </div>
+              <div class="hint-col hint-col--against">
+                <h4 id="hint-title-against">Аргументы противников</h4>
+                <ul id="hint-list-against"></ul>
+              </div>
+            </div>
+          </article>
+
+          <aside class="debate-sidebar">
+            <div class="timer-panel">
+              <div class="timer-label">Таймер выступления</div>
+              <div class="timer-display" id="timer-display">01:30</div>
+              <div class="timer-presets">
+                <button class="preset-btn" data-seconds="60" type="button">1 мин</button>
+                <button class="preset-btn is-active" data-seconds="90" type="button">1,5 мин</button>
+                <button class="preset-btn" data-seconds="120" type="button">2 мин</button>
+              </div>
+              <div class="timer-actions">
+                <button class="btn btn--primary btn--sm" id="timer-toggle" type="button">Старт</button>
+                <button class="btn btn--ghost btn--sm" id="timer-reset" type="button">Сброс</button>
+              </div>
+            </div>
+
+            <div class="award-panel">
+              <div class="timer-label">Оценка раунда прений</div>
+              <p class="award-note">Начислите баллы за убедительность и знание норм права:</p>
+              <div class="award-buttons">
+                <button class="award-btn award-btn--for" id="award-for" type="button">+3 Сторонникам</button>
+                <button class="award-btn award-btn--draw" id="award-draw" type="button">+2 Обеим командам</button>
+                <button class="award-btn award-btn--against" id="award-against" type="button">+3 Противникам</button>
+              </div>
+              <div class="award-status" id="award-status" hidden></div>
+            </div>
+          </aside>
+        </div>
+
+        <div class="stage-footer">
+          <button class="btn btn--ghost" id="debate-prev" type="button">Предыдущий кейс</button>
+          <button class="btn btn--primary" id="debate-next" type="button">Следующий кейс</button>
+        </div>
+      </section>
+
+      <!-- Final Verdict Screen -->
+      <section class="screen screen--verdict" id="screen-verdict" hidden>
+        <div class="verdict-card">
+          <p class="round-subtitle">Заседание закрыто</p>
+          <h2 class="display-title verdict-heading" id="verdict-headline">Итоги игры</h2>
+          <p class="verdict-summary" id="verdict-summary"></p>
+
+          <div class="final-scores">
+            <div class="final-score-box final-score-box--for">
+              <span class="final-score-box__name" id="final-name-for">Сторонники</span>
+              <strong class="final-score-box__num" id="final-score-for">0</strong>
+              <span class="final-score-box__unit">баллов</span>
+            </div>
+            <div class="final-score-box final-score-box--against">
+              <span class="final-score-box__name" id="final-name-against">Противники</span>
+              <strong class="final-score-box__num" id="final-score-against">0</strong>
+              <span class="final-score-box__unit">баллов</span>
+            </div>
+          </div>
+
+          <div class="verdict-actions">
+            <button class="btn btn--primary" id="restart-game" type="button">Начать заново</button>
+            <button class="btn btn--ghost" id="verdict-open-codex" type="button">Открыть справочник норм</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Legal Reference Drawer (Codex) -->
+  <div class="drawer-backdrop" id="codex-backdrop" hidden></div>
+  <aside class="codex-drawer" id="codex-drawer" aria-label="Справочник правовых норм" hidden>
+    <div class="codex-drawer__head">
+      <h3>Справочник правовых норм</h3>
+      <button class="btn btn--ghost btn--sm" id="close-codex" type="button">Закрыть</button>
+    </div>
+    <div class="codex-drawer__body" id="codex-content"></div>
+  </aside>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
