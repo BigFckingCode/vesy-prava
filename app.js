@@ -89,12 +89,6 @@
     debateTitle: $("debate-title"),
     debateScenario: $("debate-scenario"),
     debateLaw: $("debate-law"),
-    toggleHints: $("toggle-hints"),
-    debateHints: $("debate-hints"),
-    hintTitleFor: $("hint-title-for"),
-    hintTitleAgainst: $("hint-title-against"),
-    hintListFor: $("hint-list-for"),
-    hintListAgainst: $("hint-list-against"),
     timerDisplay: $("timer-display"),
     timerToggle: $("timer-toggle"),
     timerReset: $("timer-reset"),
@@ -131,8 +125,6 @@
     els.quizTurnAgainst.textContent = a;
     els.worldTurnFor.textContent = f;
     els.worldTurnAgainst.textContent = a;
-    els.hintTitleFor.textContent = `Аргументы: ${f}`;
-    els.hintTitleAgainst.textContent = `Аргументы: ${a}`;
     els.awardFor.textContent = `+3 ${f}`;
     els.awardAgainst.textContent = `+3 ${a}`;
     els.finalNameFor.textContent = f;
@@ -408,12 +400,6 @@
     els.debateScenario.textContent = d.scenario;
     els.debateLaw.textContent = d.law;
 
-    els.debateHints.hidden = true;
-    els.toggleHints.textContent = "Показать подсказки аргументов для ведущего";
-
-    els.hintListFor.innerHTML = d.hintsFor.map((h) => `<li>${h}</li>`).join("");
-    els.hintListAgainst.innerHTML = d.hintsAgainst.map((h) => `<li>${h}</li>`).join("");
-
     const awarded = state.debateAwarded[state.debateIndex];
     if (awarded) {
       els.awardStatus.hidden = false;
@@ -539,14 +525,6 @@
 
   els.worldToPrev.addEventListener("click", () => goToScreen("round2"));
   els.worldToNext.addEventListener("click", () => goToScreen("round4"));
-
-  els.toggleHints.addEventListener("click", () => {
-    const willShow = els.debateHints.hidden;
-    els.debateHints.hidden = !willShow;
-    els.toggleHints.textContent = willShow
-      ? "Скрыть подсказки аргументов"
-      : "Показать подсказки аргументов для ведущего";
-  });
 
   els.presetBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
