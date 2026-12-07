@@ -1,78 +1,9 @@
 (function () {
   const CASES = window.CASES;
 
-  const AudioFX = {
-    enabled: true,
-    ctx: null,
-    getCtx() {
-      if (!this.ctx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) this.ctx = new AC();
-      }
-      if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
-      return this.ctx;
-    },
-    playGavel() {
-      if (!this.enabled) return;
-      const ctx = this.getCtx();
-      if (!ctx) return;
-      const now = ctx.currentTime;
-      [0, 0.24].forEach((offset) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(190, now + offset);
-        osc.frequency.exponentialRampToValueAtTime(48, now + offset + 0.16);
-        gain.gain.setValueAtTime(0.32, now + offset);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.18);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now + offset);
-        osc.stop(now + offset + 0.2);
-      });
-    },
-    playHeavyChord() {
-      if (!this.enabled) return;
-      const ctx = this.getCtx();
-      if (!ctx) return;
-      const now = ctx.currentTime;
-      // Low melancholic minor chord
-      [110, 130.81, 164.81].forEach((freq) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(freq, now);
-        gain.gain.setValueAtTime(0.08, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 1.85);
-      });
-    },
-    playSoftResolve() {
-      if (!this.enabled) return;
-      const ctx = this.getCtx();
-      if (!ctx) return;
-      const now = ctx.currentTime;
-      [261.63, 329.63, 392.0].forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(freq, now + i * 0.08);
-        gain.gain.setValueAtTime(0.09, now + i * 0.08);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.9);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now + i * 0.08);
-        osc.stop(now + i * 0.08 + 0.95);
-      });
-    }
-  };
-
   const state = {
     index: 0,
-    decisions: [] // { caseId, name, tag, isTragic }
+    decisions: []
   };
 
   const $ = (id) => document.getElementById(id);
@@ -80,7 +11,6 @@
   const els = {
     hud: $("hud"),
     hudProgress: $("hud-progress"),
-    toggleSound: $("toggle-sound"),
     btnRestartTop: $("btn-restart-top"),
 
     screenIntro: $("screen-intro"),
@@ -159,12 +89,6 @@
       isTragic: outcome.isTragic
     };
 
-    AudioFX.playGavel();
-    setTimeout(() => {
-      if (outcome.isTragic) AudioFX.playHeavyChord();
-      else AudioFX.playSoftResolve();
-    }, 320);
-
     setTragicMood(outcome.isTragic);
 
     if (outcome.resultImage) {
@@ -229,7 +153,6 @@
   }
 
   els.btnStart.addEventListener("click", () => {
-    AudioFX.playGavel();
     showScreen("case");
     renderCase();
   });
@@ -242,14 +165,8 @@
       state.index += 1;
       renderCase();
     } else {
-      AudioFX.playGavel();
       renderFinale();
     }
-  });
-
-  els.toggleSound.addEventListener("click", () => {
-    AudioFX.enabled = !AudioFX.enabled;
-    els.toggleSound.textContent = AudioFX.enabled ? "Звук: вкл" : "Звук: выкл";
   });
 
   els.btnRestart.addEventListener("click", restart);
