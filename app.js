@@ -186,7 +186,7 @@
     els.hudProgress.textContent = "Итог заседания";
 
     const executedCount = state.decisions.filter(
-      (d) => (d.caseId === "john" || d.caseId === "aleksey") && d.isTragic
+      (d) => (d.caseId === "john" || d.caseId === "zoe") && d.isTragic
     ).length;
 
     if (executedCount === 2) {
