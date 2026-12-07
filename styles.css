@@ -240,7 +240,7 @@ body.is-tragic .vignette {
   transition: filter 0.8s ease;
 }
 
-body.is-tragic .portrait-frame img {
+body.is-tragic .portrait-frame:not(.has-custom-result) img {
   filter: grayscale(100%) contrast(1.08) brightness(0.75);
 }
 

@@ -88,6 +88,7 @@
     screenFinale: $("screen-finale"),
 
     btnStart: $("btn-start"),
+    portraitFrame: $("portrait-frame"),
     charImg: $("char-img"),
     portraitStamp: $("portrait-stamp"),
     charName: $("char-name"),
@@ -129,6 +130,7 @@
     setTragicMood(false);
 
     els.hudProgress.textContent = `Дело ${state.index + 1} из ${CASES.length}`;
+    els.portraitFrame.classList.remove("has-custom-result");
     els.charImg.src = c.image;
     els.charImg.alt = c.name;
     els.charName.textContent = c.name;
@@ -165,6 +167,11 @@
 
     setTragicMood(outcome.isTragic);
 
+    if (outcome.resultImage) {
+      els.portraitFrame.classList.add("has-custom-result");
+      els.charImg.src = outcome.resultImage;
+    }
+
     els.portraitStamp.hidden = false;
     els.portraitStamp.textContent = outcome.stamp;
     els.portraitStamp.className =
@@ -187,10 +194,10 @@
 
     const tragicCount = state.decisions.filter((d) => d.isTragic).length;
 
-    if (tragicCount === 3) {
-      els.finaleTitle.textContent = "Три тяжёлых удара";
+    if (tragicCount >= Math.ceil(CASES.length * 0.7)) {
+      els.finaleTitle.textContent = "Тяжёлый груз приговоров";
       els.finaleSubtitle.textContent =
-        "Каждое решение обернулось неожиданной трагедией — у судьи не бывает лёгких выборов.";
+        "Почти каждое решение обернулось неожиданной трагедией — у судьи не бывает лёгких выборов.";
     } else if (tragicCount === 0) {
       els.finaleTitle.textContent = "Холодная голова";
       els.finaleSubtitle.textContent =
