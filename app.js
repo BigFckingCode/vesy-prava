@@ -185,22 +185,20 @@
     setTragicMood(false);
     els.hudProgress.textContent = "Итог заседания";
 
-    const executedCount = state.decisions.filter(
-      (d) => (d.caseId === "john" || d.caseId === "zoe") && d.isTragic
-    ).length;
+    const tragicCount = state.decisions.filter((d) => d.isTragic).length;
 
-    if (executedCount === 2) {
-      els.finaleTitle.textContent = "Две необратимые ошибки";
+    if (tragicCount === 3) {
+      els.finaleTitle.textContent = "Три тяжёлых удара";
       els.finaleSubtitle.textContent =
-        "Вы вынесли два смертных приговора — и оба человека оказались невиновны.";
-    } else if (executedCount === 1) {
-      els.finaleTitle.textContent = "Цена одной ошибки — жизнь";
+        "Каждое решение обернулось неожиданной трагедией — у судьи не бывает лёгких выборов.";
+    } else if (tragicCount === 0) {
+      els.finaleTitle.textContent = "Холодная голова";
       els.finaleSubtitle.textContent =
-        "Одного невиновного вы спасли, но второй приговор уже нельзя отменить.";
+        "Вы избежали главных ловушек, но даже за правильными решениями осталась высокая цена.";
     } else {
-      els.finaleTitle.textContent = "Ни одной необратимой ошибки";
+      els.finaleTitle.textContent = "Никто не застрахован от ошибки";
       els.finaleSubtitle.textContent =
-        "Вы не подписали ни одного смертного приговора — и оба невиновных дождались правды.";
+        "Где-то вы угадали правду, а где-то реальность оказалась совсем не такой, как казалось в зале суда.";
     }
 
     els.finaleList.innerHTML = state.decisions
